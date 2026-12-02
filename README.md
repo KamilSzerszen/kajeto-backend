@@ -33,12 +33,12 @@ Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security (OAuth2 resource
 | Module | Purpose |
 |---|---|
 | `api-gateway` | single entry point: JWT validation, rate limiting (Redis), correlation id, routing |
-| `jobs-service` | tradesperson's data: clients (stage 1, see [Features](#features)); jobs, payments and shopping lists follow. Also `GET /api/v1/jobs/ping` (role `OWNER`) |
+| `jobs-service` | tradesperson's data: clients and jobs (stage 1, see [Features](#features)); payments and shopping lists follow. Also `GET /api/v1/jobs/ping` (role `OWNER`) |
 | `common-events` | event contracts shared by services (empty for now) |
 
 ## Features
 
-Stage 1 is in progress: **clients** are done; jobs, payments and shopping lists come next.
+Stage 1 is in progress: **clients** and **jobs** are done; payments and shopping lists come next.
 
 **Clients** (`/api/v1/clients`, role `OWNER`, through the gateway):
 
@@ -57,7 +57,32 @@ Rules worth knowing:
 - Phone numbers: 9 digits with an optional `+48`, spaces and hyphens allowed, stored as `+48XXXXXXXXX`.
 - Errors are RFC 7807 Problem Details; validation errors (400) list the failing fields.
 
-Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (add, edit, search, delete, and the isolation check with a second user `dev-owner-2`), or use Swagger UI.
+**Jobs** (`/api/v1/jobs`, role `OWNER`, through the gateway):
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/v1/jobs` | add a job for one of your clients (starts as `PLANNED`; optional client-generated `id`) |
+| `GET` | `/api/v1/jobs/{id}` | read one, with `clientName`, `paidTotal` and `toPay` |
+| `PUT` | `/api/v1/jobs/{id}` | replace the editable fields (not the status); must carry the `version` you last saw |
+| `POST` | `/api/v1/jobs/{id}/status` | change the status (`{"status": "...", "version": n}`) |
+| `DELETE` | `/api/v1/jobs/{id}` | soft delete |
+| `GET` | `/api/v1/jobs?status=&q=&page=&size=&sort=` | filter by status, search by job title or client name, paged (`size` ≤ 100), sort by `createdAt` (default, newest first), `title`, `status`, `plannedStart`, `plannedEnd`, `updatedAt` |
+
+Status transitions (anything else is a **409**):
+
+| From | To |
+|---|---|
+| `PLANNED` | `IN_PROGRESS`, `CANCELLED` |
+| `IN_PROGRESS` | `DONE`, `CANCELLED`, `PLANNED` (put on hold) |
+| `DONE` | `IN_PROGRESS` (fixes after hand-over) |
+| `CANCELLED` | `PLANNED` (restored) |
+
+Rules worth knowing:
+- The client of a job must be one of **your** clients; someone else's client answers 404, like everywhere. A client that still has jobs cannot be deleted (409).
+- Amounts are PLN with two decimals: `agreedPrice` (default `0.00`) and `deposit` (default `0.00`, never above the price). The deposit counts as a payment: `paidTotal = deposit + payments`, `toPay = agreedPrice - paidTotal` (negative = overpaid). Payments themselves arrive in the next PR.
+- An empty `address` is filled from the client's address **at that moment** (a copy: changing the client's address later does not rewrite old jobs). `plannedStart` must not be after `plannedEnd`.
+
+Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (clients, jobs, statuses, search, and the isolation check with a second user `dev-owner-2`), or use Swagger UI.
 
 ## Run locally
 

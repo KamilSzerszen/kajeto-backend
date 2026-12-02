@@ -34,6 +34,7 @@ import pl.kajeto.jobs.domain.ResourceNotFoundException;
 import pl.kajeto.jobs.domain.TenantId;
 import pl.kajeto.jobs.domain.TenantProvider;
 import pl.kajeto.jobs.persistence.ClientRepository;
+import pl.kajeto.jobs.persistence.JobRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ClientServiceTest {
@@ -43,13 +44,14 @@ class ClientServiceTest {
       new ClientData("Jan Kowalski", "600123456", null, null, null);
 
   @Mock private ClientRepository repository;
+  @Mock private JobRepository jobRepository;
   @Mock private TenantProvider tenantProvider;
 
   private ClientService service;
 
   @BeforeEach
   void setUp() {
-    service = new ClientService(repository, tenantProvider);
+    service = new ClientService(repository, jobRepository, tenantProvider);
     when(tenantProvider.currentTenant()).thenReturn(ME);
   }
 
@@ -136,6 +138,22 @@ class ClientServiceTest {
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
     assertThat(client.getName()).isEqualTo("Jan Kowalski");
+    verify(repository, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void deleteWithActiveJobsIsAConflictAndKeepsTheClient() {
+    Client client = existing(0);
+    when(repository.findByIdAndOwnerIdAndDeletedAtIsNull(client.getId(), ME.value()))
+        .thenReturn(Optional.of(client));
+    when(jobRepository.existsByClientIdAndOwnerIdAndDeletedAtIsNull(client.getId(), ME.value()))
+        .thenReturn(true);
+
+    assertThatThrownBy(() -> service.delete(client.getId()))
+        .isInstanceOf(ConflictException.class)
+        .hasMessageContaining("jobs");
+
+    assertThat(client.isDeleted()).isFalse();
     verify(repository, never()).saveAndFlush(any());
   }
 

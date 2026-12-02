@@ -15,14 +15,16 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.kajeto.jobs.config.SecurityConfig;
+import pl.kajeto.jobs.service.JobService;
 
 @WebMvcTest(JobsController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, JobMapperImpl.class})
 class JobsControllerSecurityTest {
 
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private JwtDecoder jwtDecoder;
+  @MockitoBean private JobService jobService;
 
   @Test
   void withoutTokenReturns401() throws Exception {

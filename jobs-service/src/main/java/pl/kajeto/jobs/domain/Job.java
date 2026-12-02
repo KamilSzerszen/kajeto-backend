@@ -4,65 +4,137 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
-import java.time.Instant;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.SQLRestriction;
 
-/** Baseline entity of a job. Business fields arrive in stage 1 of the roadmap. */
+/** A piece of work for one client of one tradesperson (the owner). Invisible once deleted. */
 @Entity
 @Table(name = "job")
-public class Job {
+@SQLRestriction("deleted_at IS NULL")
+public class Job extends BaseEntity {
 
-  @Id private UUID id;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "client_id", nullable = false)
+  private Client client;
 
   @Column(nullable = false, length = 200)
   private String title;
+
+  @Column(length = 300)
+  private String address;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 30)
   private JobStatus status;
 
-  @Column(name = "created_at", nullable = false, updatable = false)
-  private Instant createdAt;
+  @Column(name = "planned_start")
+  private LocalDate plannedStart;
 
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+  @Column(name = "planned_end")
+  private LocalDate plannedEnd;
 
-  @Version private long version;
+  @Column(name = "agreed_price", nullable = false, precision = 12, scale = 2)
+  private BigDecimal agreedPrice;
+
+  @Column(nullable = false, precision = 12, scale = 2)
+  private BigDecimal deposit;
+
+  @Column(length = 2000)
+  private String note;
 
   protected Job() {}
 
-  public Job(String title) {
-    this.id = UUID.randomUUID();
-    this.title = title;
-    this.status = JobStatus.NEW;
-    this.createdAt = Instant.now();
-    this.updatedAt = this.createdAt;
+  /** A new job always starts as {@link JobStatus#PLANNED}. */
+  public Job(UUID id, TenantId owner, Client client, JobData data) {
+    super(id, owner);
+    this.status = JobStatus.PLANNED;
+    apply(client, data);
   }
 
-  public UUID getId() {
-    return id;
+  /** Replaces the editable fields (not the status, see {@link #changeStatus}). */
+  public void update(Client client, JobData data) {
+    apply(client, data);
+  }
+
+  /**
+   * @throws ConflictException when the transition is not allowed
+   */
+  public void changeStatus(JobStatus next) {
+    Objects.requireNonNull(next, "next");
+    if (!status.canMoveTo(next)) {
+      throw new ConflictException(
+          "A job cannot move from "
+              + status
+              + " to "
+              + next
+              + "; allowed: "
+              + status.allowedNext());
+    }
+    this.status = next;
+  }
+
+  /** Deposit counts as a payment; {@code paymentsSum} is the sum of the recorded payments. */
+  public BigDecimal paidTotal(Money paymentsSum) {
+    return deposit.add(paymentsSum.amount());
+  }
+
+  /** What is still owed. Negative means the client has overpaid. */
+  public BigDecimal toPay(Money paymentsSum) {
+    return agreedPrice.subtract(paidTotal(paymentsSum));
+  }
+
+  private void apply(Client client, JobData data) {
+    this.client = Objects.requireNonNull(client, "client");
+    this.title = data.title();
+    // a copy, not a live link: later changes of the client's address do not rewrite old jobs
+    this.address = data.address() != null ? data.address() : client.getAddress();
+    this.plannedStart = data.plannedStart();
+    this.plannedEnd = data.plannedEnd();
+    this.agreedPrice = data.agreedPrice().amount();
+    this.deposit = data.deposit().amount();
+    this.note = data.note();
+  }
+
+  public Client getClient() {
+    return client;
   }
 
   public String getTitle() {
     return title;
   }
 
+  public String getAddress() {
+    return address;
+  }
+
   public JobStatus getStatus() {
     return status;
   }
 
-  public Instant getCreatedAt() {
-    return createdAt;
+  public LocalDate getPlannedStart() {
+    return plannedStart;
   }
 
-  public Instant getUpdatedAt() {
-    return updatedAt;
+  public LocalDate getPlannedEnd() {
+    return plannedEnd;
   }
 
-  public long getVersion() {
-    return version;
+  public BigDecimal getAgreedPrice() {
+    return agreedPrice;
+  }
+
+  public BigDecimal getDeposit() {
+    return deposit;
+  }
+
+  public String getNote() {
+    return note;
   }
 }

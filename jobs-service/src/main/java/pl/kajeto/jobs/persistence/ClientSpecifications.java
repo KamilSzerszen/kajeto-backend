@@ -3,7 +3,6 @@ package pl.kajeto.jobs.persistence;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -15,7 +14,6 @@ import pl.kajeto.jobs.domain.PhoneNumber;
 /** The only place that builds client list queries; the owner is a mandatory argument. */
 public final class ClientSpecifications {
 
-  private static final char ESCAPE = '\\';
   private static final Pattern PHONE_FRAGMENT = Pattern.compile("\\+?\\d+");
 
   private ClientSpecifications() {}
@@ -35,11 +33,12 @@ public final class ClientSpecifications {
         Predicate byName =
             cb.like(
                 cb.lower(root.get("name")),
-                "%" + escape(text.toLowerCase(Locale.ROOT)) + "%",
-                ESCAPE);
+                LikePatterns.containsIgnoreCase(text),
+                LikePatterns.ESCAPE);
         String digits = PhoneNumber.stripSeparators(text);
         if (PHONE_FRAGMENT.matcher(digits).matches()) {
-          Predicate byPhone = cb.like(root.get("phone"), "%" + escape(digits) + "%", ESCAPE);
+          Predicate byPhone =
+              cb.like(root.get("phone"), LikePatterns.contains(digits), LikePatterns.ESCAPE);
           all.add(cb.or(byName, byPhone));
         } else {
           all.add(byName);
@@ -47,9 +46,5 @@ public final class ClientSpecifications {
       }
       return cb.and(all.toArray(Predicate[]::new));
     };
-  }
-
-  private static String escape(String value) {
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

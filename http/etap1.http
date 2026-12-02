@@ -111,3 +111,91 @@ Authorization: Bearer {{token2}}
 ### 15. dev-owner-2 has an empty list of its own
 GET {{gateway}}/api/v1/clients
 Authorization: Bearer {{token2}}
+
+### ---------- Jobs ----------
+### Run step 3 again first if you deleted the client in step 11 (a client with jobs cannot be deleted).
+
+### 16. Add a job for the client (empty address = the client's address, price and deposit are optional)
+# @name createJob
+POST {{gateway}}/api/v1/jobs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": "{{clientId}}",
+  "title": "Bathroom renovation",
+  "plannedStart": "2026-12-10",
+  "plannedEnd": "2026-12-20",
+  "agreedPrice": 6000.00,
+  "deposit": 2000.00,
+  "note": "Tiles chosen by the client"
+}
+
+> {%
+  client.global.set("jobId", response.body.id);
+  client.global.set("jobVersion", response.body.version);
+%}
+
+### 17. Read it: paidTotal = 2000.00 (the deposit), toPay = 4000.00
+GET {{gateway}}/api/v1/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+
+### 18. Not allowed: PLANNED -> DONE gives 409
+POST {{gateway}}/api/v1/jobs/{{jobId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "DONE", "version": {{jobVersion}} }
+
+### 19. Allowed: PLANNED -> IN_PROGRESS
+POST {{gateway}}/api/v1/jobs/{{jobId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "IN_PROGRESS", "version": {{jobVersion}} }
+
+> {% client.global.set("jobVersion", response.body.version); %}
+
+### 20. Edit the job (the status stays)
+PUT {{gateway}}/api/v1/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "version": {{jobVersion}},
+  "clientId": "{{clientId}}",
+  "title": "Bathroom renovation (with the toilet)",
+  "agreedPrice": 6500.00,
+  "deposit": 2000.00
+}
+
+### 21. Deposit above the price: 400
+POST {{gateway}}/api/v1/jobs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "clientId": "{{clientId}}", "title": "Oops", "agreedPrice": 100, "deposit": 200 }
+
+### 22. List: filter by status, search by title or client name, newest first by default
+GET {{gateway}}/api/v1/jobs?status=IN_PROGRESS&q=kowal&page=0&size=10
+Authorization: Bearer {{token}}
+
+### 23. The client cannot be deleted while it has jobs: 409
+DELETE {{gateway}}/api/v1/clients/{{clientId}}
+Authorization: Bearer {{token}}
+
+### 24. dev-owner-2 (token from step 13) cannot read, change or delete the job: 404
+GET {{gateway}}/api/v1/jobs/{{jobId}}
+Authorization: Bearer {{token2}}
+
+### 25. ... and cannot create a job for dev-owner's client: 404
+POST {{gateway}}/api/v1/jobs
+Authorization: Bearer {{token2}}
+Content-Type: application/json
+
+{ "clientId": "{{clientId}}", "title": "Sneaky" }
+
+### 26. Delete the job (soft delete); now the client can go too
+DELETE {{gateway}}/api/v1/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+

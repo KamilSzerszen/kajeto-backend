@@ -11,6 +11,8 @@ The mobile app works without network and synchronizes later (stage 3). The phone
 - Every table has `created_at` and `updated_at` (`TIMESTAMPTZ`, `Instant`, UTC).
 - Business rows are never physically deleted: `deleted_at` marks them (soft delete), hidden by `@SQLRestriction("deleted_at IS NULL")`. Customers, jobs, payments and shopping items all follow this.
 - These columns live in the `BaseEntity` mapped superclass, together with `owner_id` (ADR-0008).
+- A job's address is a **copy** of the client's address taken when the job is saved with an empty address; it is not a live link, so history does not change when the client moves.
+- A job status change goes through its own endpoint with the record `version`, so two devices cannot both move the same job and silently overwrite each other.
 - Migration `V1__baseline.sql` is never edited (Flyway checksums). Changes are new `V2...` files.
 
 ## Alternatives considered
