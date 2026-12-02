@@ -33,8 +33,31 @@ Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security (OAuth2 resource
 | Module | Purpose |
 |---|---|
 | `api-gateway` | single entry point: JWT validation, rate limiting (Redis), correlation id, routing |
-| `jobs-service` | jobs domain; stage 0 has the baseline `job` table and `GET /api/v1/jobs/ping` (role `OWNER`) |
+| `jobs-service` | tradesperson's data: clients (stage 1, see [Features](#features)); jobs, payments and shopping lists follow. Also `GET /api/v1/jobs/ping` (role `OWNER`) |
 | `common-events` | event contracts shared by services (empty for now) |
+
+## Features
+
+Stage 1 is in progress: **clients** are done; jobs, payments and shopping lists come next.
+
+**Clients** (`/api/v1/clients`, role `OWNER`, through the gateway):
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/v1/clients` | add a client (optional client-generated `id` for offline apps) |
+| `GET` | `/api/v1/clients/{id}` | read one |
+| `PUT` | `/api/v1/clients/{id}` | replace; must carry the `version` you last saw |
+| `DELETE` | `/api/v1/clients/{id}` | soft delete |
+| `GET` | `/api/v1/clients?q=&page=&size=&sort=` | search by name or phone, paged (`size` ≤ 100), sort by `name`, `createdAt`, `updatedAt` |
+
+Rules worth knowing:
+- **Data isolation.** Every row has an `owner_id` (the `sub` of the token). A tradesperson sees, changes and deletes only their own clients; someone else's client answers **404**, the same as a missing one, so the API never reveals that an id exists. See [ADR-0008](docs/adr/0008-multi-tenancy.md).
+- **409 on a stale `version`** (optimistic locking): two devices editing the same client cannot silently overwrite each other.
+- **Soft delete:** a deleted client disappears from the API (404, not in lists) but the row stays, which offline synchronization needs.
+- Phone numbers: 9 digits with an optional `+48`, spaces and hyphens allowed, stored as `+48XXXXXXXXX`.
+- Errors are RFC 7807 Problem Details; validation errors (400) list the failing fields.
+
+Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (add, edit, search, delete, and the isolation check with a second user `dev-owner-2`), or use Swagger UI.
 
 ## Run locally
 
@@ -71,7 +94,7 @@ If Maven fails with a certificate error (`PKIX path building failed`) behind a c
 
 ## Get a test token and call the API
 
-The realm `kajeto` (dev only) has two users, both with password `dev-only-password`: `dev-owner` (role `OWNER`) and `dev-worker` (role `WORKER`).
+The realm `kajeto` (dev only) has three users, all with password `dev-only-password`: `dev-owner` and `dev-owner-2` (role `OWNER`, two separate tradespeople for isolation checks) and `dev-worker` (role `WORKER`). A realm import only happens on the first start of Keycloak; recreate its volume (`docker compose down -v`) to pick up a changed realm file.
 
 ```bash
 TOKEN=$(curl -s -d grant_type=password -d client_id=kajeto-app \

@@ -23,7 +23,7 @@ spring:
             - id: jobs-service
               uri: ${JOBS_SERVICE_URL:http://localhost:8081}
               predicates:
-                - Path=/api/v1/jobs/**
+                - Path=/api/v1/jobs/**,/api/v1/clients/**
               filters:
                 - name: RequestRateLimiter
                   args:

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import pl.kajeto.jobs.domain.ConflictException;
+import pl.kajeto.jobs.domain.InvalidRequestException;
 import pl.kajeto.jobs.domain.ResourceNotFoundException;
 import pl.kajeto.jobs.domain.TenantNotResolvedException;
 
@@ -69,6 +70,13 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     return respond(
         ProblemTypes.of(
             HttpStatus.NOT_FOUND, ProblemTypes.NOT_FOUND, "Resource not found", ex.getMessage()));
+  }
+
+  @ExceptionHandler(InvalidRequestException.class)
+  ResponseEntity<ProblemDetail> invalidRequest(InvalidRequestException ex) {
+    return respond(
+        ProblemTypes.of(
+            HttpStatus.BAD_REQUEST, ProblemTypes.VALIDATION, "Invalid request", ex.getMessage()));
   }
 
   @ExceptionHandler(ConflictException.class)

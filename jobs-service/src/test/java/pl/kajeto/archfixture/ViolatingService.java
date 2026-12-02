@@ -1,5 +1,6 @@
 package pl.kajeto.archfixture;
 
+import java.util.List;
 import java.util.UUID;
 import pl.kajeto.jobs.domain.Job;
 
@@ -18,5 +19,10 @@ public class ViolatingService {
 
   public long total() {
     return repository.count();
+  }
+
+  /** Everyone's rows: only the {@code findAll(Specification, ...)} overload is allowed. */
+  public List<Job> everything() {
+    return repository.findAll();
   }
 }

@@ -21,7 +21,8 @@ class TenantIsolationRulesTest {
     assertThatThrownBy(() -> TenantIsolationRules.NO_UNSCOPED_REPOSITORY_CALLS.check(classes))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining("findById")
-        .hasMessageContaining("count");
+        .hasMessageContaining("count")
+        .hasMessageContaining("findAll()");
   }
 
   @Test
