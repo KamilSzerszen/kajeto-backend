@@ -35,6 +35,16 @@
       "realmRoles": ["OWNER"]
     },
     {
+      "username": "dev-owner-2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dev-owner-2@example.test",
+      "firstName": "Dev",
+      "lastName": "Owner Two",
+      "credentials": [{ "type": "password", "value": "dev-only-password", "temporary": false }],
+      "realmRoles": ["OWNER"]
+    },
+    {
       "username": "dev-worker",
       "enabled": true,
       "emailVerified": true,
