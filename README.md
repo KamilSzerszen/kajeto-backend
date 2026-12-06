@@ -24,6 +24,8 @@ flowchart LR
 
 Dashed elements are present in `docker-compose` or planned, but not used by code yet.
 
+A thin web client (PWA) lives in a separate repo: [KamilSzerszen/kajeto-web](https://github.com/KamilSzerszen/kajeto-web) (Keycloak client `kajeto-web`, calls the gateway through a Vite proxy).
+
 ## Tech stack
 
 Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security (OAuth2 resource server), Spring Data JPA, Flyway, springdoc OpenAPI, PostgreSQL 16, Redis 7, Kafka (KRaft), MinIO (S3), Keycloak 26, Maven (multi-module), Jib, JUnit 5, AssertJ, Mockito, Testcontainers, ArchUnit, JaCoCo (80% line coverage enforced), Spotless (google-java-format), GitHub Actions.
@@ -147,7 +149,7 @@ If Maven fails with a certificate error (`PKIX path building failed`) behind a c
 
 ## Get a test token and call the API
 
-The realm `kajeto` (dev only) has three users, all with password `dev-only-password`: `dev-owner` and `dev-owner-2` (role `OWNER`, two separate tradespeople for isolation checks) and `dev-worker` (role `WORKER`). A realm import only happens on the first start of Keycloak; recreate its volume (`docker compose down -v`) to pick up a changed realm file.
+The realm `kajeto` (dev only) has three users, all with password `dev-only-password`: `dev-owner` and `dev-owner-2` (role `OWNER`, two separate tradespeople for isolation checks) and `dev-worker` (role `WORKER`). A realm import only happens on the first start of Keycloak; after any change to the realm file run `docker compose down -v` (recreates the volumes) to pick it up. The dev realm keeps SSO sessions for 7 days and has "Remember me" on.
 
 ```bash
 TOKEN=$(curl -s -d grant_type=password -d client_id=kajeto-app \
