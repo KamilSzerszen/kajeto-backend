@@ -258,3 +258,66 @@ Authorization: Bearer {{token2}}
 GET {{gateway}}/api/v1/payments/summary
 Authorization: Bearer {{token2}}
 
+### ---------- Shopping lists ----------
+
+### 36. Add an item to the job's shopping list (store is plain text, the job is optional)
+# @name item1
+POST {{gateway}}/api/v1/shopping-items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "jobId": "{{jobId2}}", "name": "Tile adhesive", "quantity": 5, "unit": "bags", "store": "Castorama" }
+
+> {%
+  client.global.set("itemId", response.body.id);
+  client.global.set("itemVersion", response.body.version);
+%}
+
+### 37. An item that belongs to no job
+POST {{gateway}}/api/v1/shopping-items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Painter's tape", "store": "Obi" }
+
+### 38. The shopping list of the job (not bought first)
+GET {{gateway}}/api/v1/jobs/{{jobId2}}/shopping-items
+Authorization: Bearer {{token}}
+
+### 39. "In the shop": everything not bought yet, over all jobs, for one store
+GET {{gateway}}/api/v1/shopping-items?store=castorama
+Authorization: Bearer {{token}}
+
+### 40. Tick the item off with one PATCH (and put it back with "bought": false)
+PATCH {{gateway}}/api/v1/shopping-items/{{itemId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "bought": true, "version": {{itemVersion}} }
+
+### 41. The "in the shop" list no longer shows it
+GET {{gateway}}/api/v1/shopping-items
+Authorization: Bearer {{token}}
+
+### 42. dev-owner-2 (token from step 13) cannot read, tick off or delete the item: 404
+PATCH {{gateway}}/api/v1/shopping-items/{{itemId}}
+Authorization: Bearer {{token2}}
+Content-Type: application/json
+
+{ "bought": true, "version": 0 }
+
+### 43. ... cannot attach an item to dev-owner's job: 404
+POST {{gateway}}/api/v1/shopping-items
+Authorization: Bearer {{token2}}
+Content-Type: application/json
+
+{ "jobId": "{{jobId2}}", "name": "Sneaky" }
+
+### 44. ... and its own lists are empty
+GET {{gateway}}/api/v1/shopping-items
+Authorization: Bearer {{token2}}
+
+### ---------- End of the stage 1 scenario ----------
+### Steps 1-3 (client), 27 (job), 28-29 (two payments), 36-37 (shopping items), 30 (job with toPay),
+### 32 ("To collect"), then 13-15, 34-35, 42-44 as dev-owner-2: the second tradesperson sees none of it.
+

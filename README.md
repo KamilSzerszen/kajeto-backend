@@ -38,7 +38,7 @@ Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security (OAuth2 resource
 
 ## Features
 
-Stage 1 is in progress: **clients**, **jobs** and **payments** are done; shopping lists come next.
+**Stage 1 is complete:** clients, jobs, payments and shopping lists. Next come documents and notifications (stage 2).
 
 **Clients** (`/api/v1/clients`, role `OWNER`, through the gateway):
 
@@ -95,7 +95,21 @@ Rules worth knowing:
 
 Payments follow the same rules as everything else: a payment of someone else, or one for someone else's job, answers **404**; a stale `version` answers **409**; deleting is soft. Every payment row carries its own `owner_id`, so no query needs a join to know whose money it is. The sums are computed by the database, not in a Java loop.
 
-Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (clients, jobs, statuses, search, and the isolation check with a second user `dev-owner-2`), or use Swagger UI.
+**Shopping lists** (role `OWNER`, through the gateway):
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/v1/shopping-items` | add an item (`name`; optional `quantity` > 0, `unit`, `store` as plain text, `jobId`, client-generated `id`); a new item is never bought |
+| `GET` | `/api/v1/jobs/{jobId}/shopping-items` | the list of one job, not bought first |
+| `GET` | `/api/v1/shopping-items?store=&page=&size=&sort=` | **"in the shop"**: everything not bought yet over all jobs, optional store filter (whole name, any case), paged (`size` ≤ 100), sort by `store`+`name` (default), `name`, `store`, `createdAt`, `updatedAt` |
+| `GET` | `/api/v1/shopping-items/{id}` | read one |
+| `PUT` | `/api/v1/shopping-items/{id}` | replace the fields (and the job, or detach it); must carry the `version` |
+| `PATCH` | `/api/v1/shopping-items/{id}` | tick off or put back: `{"bought": true, "version": n}` |
+| `DELETE` | `/api/v1/shopping-items/{id}` | **soft** delete (offline synchronization must learn what disappeared) |
+
+The job is optional, but if given it must be yours (someone else's job answers 404). The store is just text; suggestions of known stores are the app's job. Same rules as everywhere: 404 for other people's data, 409 on a stale `version`.
+
+Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (clients, jobs, payments, shopping lists and the isolation checks with a second user `dev-owner-2`; steps 1 to 44 are the whole stage 1 scenario, run them in order), or use Swagger UI.
 
 ## Run locally
 
