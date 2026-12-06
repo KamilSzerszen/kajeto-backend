@@ -63,6 +63,11 @@ public class JobService {
     }
   }
 
+  /** The tenant of the current request (used by the token check endpoint). */
+  public TenantId currentOwner() {
+    return tenantProvider.currentTenant();
+  }
+
   @Transactional(readOnly = true)
   public Job get(UUID id) {
     return find(id);

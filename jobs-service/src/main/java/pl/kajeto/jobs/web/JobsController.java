@@ -11,8 +11,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,8 +44,8 @@ public class JobsController {
 
   @GetMapping("/ping")
   @Operation(summary = "Check the token", description = "Returns the subject of the token.")
-  public PingResponse ping(@AuthenticationPrincipal Jwt jwt) {
-    return new PingResponse("ok", jwt.getSubject());
+  public PingResponse ping() {
+    return new PingResponse("ok", service.currentOwner().value().toString());
   }
 
   @PostMapping
@@ -69,7 +67,7 @@ public class JobsController {
 
   @GetMapping("/{id}")
   @Operation(summary = "Get one job", description = "404 if it does not exist or is not yours.")
-  public JobResponse get(@PathVariable("id") UUID id) {
+  public JobResponse get(@PathVariable UUID id) {
     return mapper.toResponse(service.get(id));
   }
 
@@ -79,8 +77,7 @@ public class JobsController {
       description =
           "Send the version you last saw: 409 if the job changed meanwhile. The status is not"
               + " changed here, use POST /{id}/status.")
-  public JobResponse update(
-      @PathVariable("id") UUID id, @Valid @RequestBody JobUpdateRequest request) {
+  public JobResponse update(@PathVariable UUID id, @Valid @RequestBody JobUpdateRequest request) {
     return mapper.toResponse(
         service.update(id, request.version(), request.clientId(), mapper.toData(request)));
   }
@@ -90,7 +87,7 @@ public class JobsController {
       summary = "Change the status of a job",
       description = "Only the allowed transitions work; any other gives 409.")
   public JobResponse changeStatus(
-      @PathVariable("id") UUID id, @Valid @RequestBody JobStatusRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody JobStatusRequest request) {
     return mapper.toResponse(service.changeStatus(id, request.version(), request.status()));
   }
 
@@ -98,7 +95,7 @@ public class JobsController {
   @Operation(
       summary = "Delete a job",
       description = "Soft delete in any status; afterwards the job answers 404.")
-  public ResponseEntity<Void> delete(@PathVariable("id") UUID id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
@@ -111,11 +108,10 @@ public class JobsController {
               + " sort: createdAt (default, newest first), title, status, plannedStart,"
               + " plannedEnd, updatedAt, e.g. sort=plannedStart,asc. size is at most 100.")
   public PageResponse<JobResponse> search(
-      @Parameter(description = "Only jobs in this status")
-          @RequestParam(name = "status", required = false)
+      @Parameter(description = "Only jobs in this status") @RequestParam(required = false)
           JobStatus status,
       @Parameter(description = "Part of a job title or a client's name", example = "bath")
-          @RequestParam(name = "q", required = false)
+          @RequestParam(required = false)
           String q,
       @PageableDefault(size = 20) Pageable pageable) {
     return PageResponse.of(service.search(status, q, pageable), mapper::toResponse);
