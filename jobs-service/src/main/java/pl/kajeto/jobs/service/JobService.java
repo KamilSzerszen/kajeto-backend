@@ -1,5 +1,7 @@
 package pl.kajeto.jobs.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,6 +21,8 @@ import pl.kajeto.jobs.domain.TenantId;
 import pl.kajeto.jobs.domain.TenantProvider;
 import pl.kajeto.jobs.persistence.JobRepository;
 import pl.kajeto.jobs.persistence.JobSpecifications;
+import pl.kajeto.jobs.persistence.PaymentRepository;
+import pl.kajeto.jobs.persistence.ShoppingItemRepository;
 
 /**
  * Jobs of the current tenant. The owner always comes from {@link TenantProvider}. A job of someone
@@ -37,13 +41,24 @@ public class JobService {
 
   private final JobRepository repository;
   private final ClientService clientService;
+  private final PaymentRepository paymentRepository;
+  private final ShoppingItemRepository shoppingItemRepository;
   private final TenantProvider tenantProvider;
+  private final Clock clock;
 
   public JobService(
-      JobRepository repository, ClientService clientService, TenantProvider tenantProvider) {
+      JobRepository repository,
+      ClientService clientService,
+      PaymentRepository paymentRepository,
+      ShoppingItemRepository shoppingItemRepository,
+      TenantProvider tenantProvider,
+      Clock clock) {
     this.repository = repository;
     this.clientService = clientService;
+    this.paymentRepository = paymentRepository;
+    this.shoppingItemRepository = shoppingItemRepository;
     this.tenantProvider = tenantProvider;
+    this.clock = clock;
   }
 
   /**
@@ -98,12 +113,19 @@ public class JobService {
     return repository.saveAndFlush(job);
   }
 
-  /** Soft delete: the row stays, so that synchronization knows what disappeared. */
+  /**
+   * Soft delete: the rows stay, so that synchronization knows what disappeared. The job's payments
+   * and shopping items go with it, in the same transaction (all of it or nothing).
+   */
   @Transactional
   public void delete(UUID id) {
     Job job = find(id);
+    Instant now = Instant.now(clock);
     job.markDeleted();
     repository.saveAndFlush(job);
+    UUID owner = tenantProvider.currentTenant().value();
+    paymentRepository.softDeleteByJob(id, owner, now);
+    shoppingItemRepository.softDeleteByJob(id, owner, now);
   }
 
   @Transactional(readOnly = true)

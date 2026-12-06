@@ -13,6 +13,8 @@ A job has an agreed price, an optional deposit (a field of the job, set when the
 - A payment has its **own `owner_id`**, although it belongs to a job. Every payment query starts with the owner and needs no join to the job, so a mistake in a join can never expose someone else's money.
 - A payment cannot move to another job (delete and add again), its amount must be greater than zero, and its date must not be in the future ("today" is the day in Poland).
 
+- Deleting a job soft-deletes its payments and shopping items in the same transaction (one owner-scoped `UPDATE` per table that also bumps `version` and `updated_at`, so synchronization notices). Migration `V6` does the same for rows left behind by older deletions. A database `ON DELETE CASCADE` would not fire, because deletion is a soft `UPDATE`.
+
 ## Alternatives considered
 - **A signed `toPay`** (negative when overpaid): simpler, but a negative "to pay" leaks into totals and UI by accident. Rejected.
 - **A payment of kind `ADVANCE` replaces the job's `deposit`**: a bigger change of the model of PR #18 for little gain. Rejected for now.

@@ -195,7 +195,7 @@ Content-Type: application/json
 
 { "clientId": "{{clientId}}", "title": "Sneaky" }
 
-### 26. Delete the job (soft delete); now the client can go too
+### 26. Delete the job (soft delete; its payments and shopping items go with it); now the client can go too
 DELETE {{gateway}}/api/v1/jobs/{{jobId}}
 Authorization: Bearer {{token}}
 

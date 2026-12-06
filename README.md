@@ -80,6 +80,7 @@ Status transitions (anything else is a **409**):
 Rules worth knowing:
 - The client of a job must be one of **your** clients; someone else's client answers 404, like everywhere. A client that still has jobs cannot be deleted (409).
 - Amounts are PLN with two decimals: `agreedPrice` (default `0.00`) and `deposit` (default `0.00`, never above the price). The deposit counts as a payment: `paidTotal = deposit + payments`, `toPay = max(0, agreedPrice - paidTotal)`; an overpayment shows `toPay = 0.00` and the surplus in `overpaid` (never a negative amount). See [ADR-0012](docs/adr/0012-payments-and-overpayment.md).
+- **Deleting a job deletes its payments and shopping items too** (all soft, in one transaction), so nothing is left orphaned: the "in the shop" list and "To collect" never show leftovers of a deleted job. There is no undo in the API.
 - An empty `address` is filled from the client's address **at that moment** (a copy: changing the client's address later does not rewrite old jobs). `plannedStart` must not be after `plannedEnd`.
 
 **Payments** (role `OWNER`, through the gateway):

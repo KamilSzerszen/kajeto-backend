@@ -1,10 +1,12 @@
 package pl.kajeto.jobs.persistence;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pl.kajeto.jobs.domain.Payment;
@@ -17,6 +19,17 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
   /** Oldest payment first, so the list reads like a ledger. */
   List<Payment> findByJobIdAndOwnerIdAndDeletedAtIsNullOrderByPaidOnAscCreatedAtAsc(
       UUID jobId, UUID ownerId);
+
+  /**
+   * Soft-deletes every payment of a job that is going away. One statement, owner-scoped; version
+   * and updated_at change like on any other write, so synchronization notices.
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      "UPDATE Payment e SET e.deletedAt = :now, e.updatedAt = :now, e.version = e.version + 1"
+          + " WHERE e.job.id = :jobId AND e.ownerId = :ownerId AND e.deletedAt IS NULL")
+  int softDeleteByJob(
+      @Param("jobId") UUID jobId, @Param("ownerId") UUID ownerId, @Param("now") Instant now);
 
   /** "To collect": what is still owed on jobs that are not cancelled, and from how many clients. */
   @Query(
