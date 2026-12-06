@@ -30,9 +30,7 @@ Screens of the thin PWA client: start, a job, the shopping list. Code and tests 
 
 ## How this project is built
 
-I design and build Kajeto with AI pair programming (Claude Code). I own the product scope, the architecture and every decision (recorded as ADRs); each change starts as a written plan I approve and ends as a PR I review. AI speeds up the implementation; the guardrails keep it honest: ArchUnit rules (tested against deliberately bad code), a JaCoCo gate that fails the build below 80% line coverage, and tenant isolation tests on every resource.
-
-## Architecture (C4, container level)
+I design and build Kajeto with AI pair programming (Claude Code). I own the product scope, the architecture and every decision (recorded as ADRs); each change starts as a written plan I approve and ends as a PR I review. AI speeds up the implementation; the guardrails keep it honest: ArchUnit rules (tested against deliberately bad code), a JaCoCo gate that fails the build below 80% line coverage, and tenant isolation tests on every resource. Once, in PR #17, we deliberately removed the owner_id filter from the queries to check the isolation tests: 6 tests failed on the single lookup and 4 on the list (https://github.com/KamilSzerszen/kajeto-backend/pull/17).
 
 ## Architecture (C4, container level)
 
