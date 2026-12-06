@@ -19,11 +19,19 @@ public record JobResponse(
     LocalDate plannedEnd,
     @Schema(example = "6000.00") BigDecimal agreedPrice,
     @Schema(example = "2000.00") BigDecimal deposit,
-    @Schema(description = "Deposit plus all payments", example = "2000.00") BigDecimal paidTotal,
     @Schema(
-            description = "Agreed price minus paidTotal; negative means the client overpaid",
+            description =
+                "Deposit plus all payments (a payment of kind ADVANCE counts as a payment)",
+            example = "2000.00")
+        BigDecimal paidTotal,
+    @Schema(
+            description = "Agreed price minus paidTotal; never negative (see overpaid)",
             example = "4000.00")
         BigDecimal toPay,
+    @Schema(
+            description = "How much more than the price the client has paid; 0.00 if not",
+            example = "0.00")
+        BigDecimal overpaid,
     String note,
     @Schema(description = "Send it back in PUT and in the status change", example = "0")
         Long version,

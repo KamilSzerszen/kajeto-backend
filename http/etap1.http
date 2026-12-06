@@ -199,3 +199,62 @@ Content-Type: application/json
 DELETE {{gateway}}/api/v1/jobs/{{jobId}}
 Authorization: Bearer {{token}}
 
+### ---------- Payments ----------
+
+### 27. A new job for the client (price 6000, deposit 2000), to put payments on
+# @name createJob2
+POST {{gateway}}/api/v1/jobs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "clientId": "{{clientId}}", "title": "Kitchen", "agreedPrice": 6000, "deposit": 2000 }
+
+> {% client.global.set("jobId2", response.body.id); %}
+
+### 28. First payment (date defaults to today)
+# @name pay1
+POST {{gateway}}/api/v1/jobs/{{jobId2}}/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "amount": 1000, "kind": "PAYMENT", "note": "Bank transfer" }
+
+> {%
+  client.global.set("paymentId", response.body.id);
+  client.global.set("paymentVersion", response.body.version);
+%}
+
+### 29. Second payment
+POST {{gateway}}/api/v1/jobs/{{jobId2}}/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "amount": 500.50, "paidOn": "2026-12-05" }
+
+### 30. The job now shows paidTotal = 3500.50 and toPay = 2499.50
+GET {{gateway}}/api/v1/jobs/{{jobId2}}
+Authorization: Bearer {{token}}
+
+### 31. The payments of the job, oldest first
+GET {{gateway}}/api/v1/jobs/{{jobId2}}/payments
+Authorization: Bearer {{token}}
+
+### 32. "To collect": what is still owed and by how many clients
+GET {{gateway}}/api/v1/payments/summary
+Authorization: Bearer {{token}}
+
+### 33. Invalid payments: amount 0, a date in the future -> 400
+POST {{gateway}}/api/v1/jobs/{{jobId2}}/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "amount": 0 }
+
+### 34. dev-owner-2 (token from step 13) cannot read the payment, list the job's payments or add one: 404
+GET {{gateway}}/api/v1/payments/{{paymentId}}
+Authorization: Bearer {{token2}}
+
+### 35. ... its own "To collect" has none of dev-owner's money
+GET {{gateway}}/api/v1/payments/summary
+Authorization: Bearer {{token2}}
+

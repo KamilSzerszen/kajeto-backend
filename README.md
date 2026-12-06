@@ -38,7 +38,7 @@ Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security (OAuth2 resource
 
 ## Features
 
-Stage 1 is in progress: **clients** and **jobs** are done; payments and shopping lists come next.
+Stage 1 is in progress: **clients**, **jobs** and **payments** are done; shopping lists come next.
 
 **Clients** (`/api/v1/clients`, role `OWNER`, through the gateway):
 
@@ -62,7 +62,7 @@ Rules worth knowing:
 | Method | Path | What |
 |---|---|---|
 | `POST` | `/api/v1/jobs` | add a job for one of your clients (starts as `PLANNED`; optional client-generated `id`) |
-| `GET` | `/api/v1/jobs/{id}` | read one, with `clientName`, `paidTotal` and `toPay` |
+| `GET` | `/api/v1/jobs/{id}` | read one, with `clientName`, `paidTotal`, `toPay` and `overpaid` |
 | `PUT` | `/api/v1/jobs/{id}` | replace the editable fields (not the status); must carry the `version` you last saw |
 | `POST` | `/api/v1/jobs/{id}/status` | change the status (`{"status": "...", "version": n}`) |
 | `DELETE` | `/api/v1/jobs/{id}` | soft delete |
@@ -79,8 +79,21 @@ Status transitions (anything else is a **409**):
 
 Rules worth knowing:
 - The client of a job must be one of **your** clients; someone else's client answers 404, like everywhere. A client that still has jobs cannot be deleted (409).
-- Amounts are PLN with two decimals: `agreedPrice` (default `0.00`) and `deposit` (default `0.00`, never above the price). The deposit counts as a payment: `paidTotal = deposit + payments`, `toPay = agreedPrice - paidTotal` (negative = overpaid). Payments themselves arrive in the next PR.
+- Amounts are PLN with two decimals: `agreedPrice` (default `0.00`) and `deposit` (default `0.00`, never above the price). The deposit counts as a payment: `paidTotal = deposit + payments`, `toPay = max(0, agreedPrice - paidTotal)`; an overpayment shows `toPay = 0.00` and the surplus in `overpaid` (never a negative amount). See [ADR-0012](docs/adr/0012-payments-and-overpayment.md).
 - An empty `address` is filled from the client's address **at that moment** (a copy: changing the client's address later does not rewrite old jobs). `plannedStart` must not be after `plannedEnd`.
+
+**Payments** (role `OWNER`, through the gateway):
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/v1/jobs/{jobId}/payments` | add a payment (`amount` > 0, optional `paidOn` = today by default, not in the future, `kind` `ADVANCE`/`PAYMENT`, optional client-generated `id`) |
+| `GET` | `/api/v1/jobs/{jobId}/payments` | the job's payments, oldest first |
+| `GET` | `/api/v1/payments/{id}` | read one |
+| `PUT` | `/api/v1/payments/{id}` | replace; must carry the `version` you last saw (the job cannot change) |
+| `DELETE` | `/api/v1/payments/{id}` | soft delete |
+| `GET` | `/api/v1/payments/summary` | **"To collect"**: `toCollect` (what is still owed on jobs that are not cancelled) and `clientsCount` |
+
+Payments follow the same rules as everything else: a payment of someone else, or one for someone else's job, answers **404**; a stale `version` answers **409**; deleting is soft. Every payment row carries its own `owner_id`, so no query needs a join to know whose money it is. The sums are computed by the database, not in a Java loop.
 
 Try it: run the stack (below), open [`http/etap1.http`](http/etap1.http) in IntelliJ (clients, jobs, statuses, search, and the isolation check with a second user `dev-owner-2`), or use Swagger UI.
 
@@ -138,7 +151,7 @@ With the `dev-worker` token the same call returns `403`.
 
 ## Decisions
 
-See [docs/adr](docs/adr): 0001 architecture style, 0002 message broker, 0003 authentication, 0004 deployment, 0005 versions, 0006 data stores, 0007 repository layout, 0008 multi-tenancy, 0009 money, 0010 offline-ready data model.
+See [docs/adr](docs/adr): 0001 architecture style, 0002 message broker, 0003 authentication, 0004 deployment, 0005 versions, 0006 data stores, 0007 repository layout, 0008 multi-tenancy, 0009 money, 0010 offline-ready data model, 0011 job status transitions, 0012 payments and overpayment.
 
 ## Roadmap
 
