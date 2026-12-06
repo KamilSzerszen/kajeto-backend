@@ -100,10 +100,36 @@ class JobTest {
   }
 
   @Test
-  void overpaymentIsShownAsNegativeToPay() {
+  void overpaymentShowsZeroToPayAndTheSurplusSeparately() {
     Job job = new Job(UUID.randomUUID(), OWNER, client(null), data(null, "1000", "0"));
 
-    assertThat(job.toPay(Money.of("1200.50"))).isEqualByComparingTo(new BigDecimal("-200.50"));
+    assertThat(job.toPay(Money.of("1200.50"))).isEqualByComparingTo("0");
+    assertThat(job.overpaid(Money.of("1200.50"))).isEqualByComparingTo(new BigDecimal("200.50"));
+  }
+
+  @Test
+  void exactPaymentOwesNothingAndHasNoSurplus() {
+    Job job = new Job(UUID.randomUUID(), OWNER, client(null), data(null, "1000", "400"));
+
+    assertThat(job.toPay(Money.of("600"))).isEqualByComparingTo("0");
+    assertThat(job.overpaid(Money.of("600"))).isEqualByComparingTo("0");
+  }
+
+  @Test
+  void underpaymentHasNoSurplus() {
+    Job job = new Job(UUID.randomUUID(), OWNER, client(null), data(null, "1000", "400"));
+
+    assertThat(job.overpaid(Money.of("100"))).isEqualByComparingTo("0");
+    assertThat(job.toPay(Money.of("100"))).isEqualByComparingTo("500");
+  }
+
+  @Test
+  void aFreshJobCountsOnlyTheDepositAsPaid() {
+    Job job = new Job(UUID.randomUUID(), OWNER, client(null), data(null, "6000", "2000"));
+
+    assertThat(job.paidTotal()).isEqualByComparingTo("2000");
+    assertThat(job.toPay()).isEqualByComparingTo("4000");
+    assertThat(job.overpaid()).isEqualByComparingTo("0");
   }
 
   @Test

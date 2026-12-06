@@ -20,10 +20,10 @@ public interface JobMapper {
     return amount == null ? null : new Money(amount);
   }
 
-  // payments arrive in the next PR; until then paidTotal is just the deposit
   @Mapping(target = "clientId", source = "client.id")
   @Mapping(target = "clientName", source = "client.name")
-  @Mapping(target = "paidTotal", expression = "java(job.paidTotal(Money.zero()))")
-  @Mapping(target = "toPay", expression = "java(job.toPay(Money.zero()))")
+  @Mapping(target = "paidTotal", expression = "java(job.paidTotal())")
+  @Mapping(target = "toPay", expression = "java(job.toPay())")
+  @Mapping(target = "overpaid", expression = "java(job.overpaid())")
   JobResponse toResponse(Job job);
 }
