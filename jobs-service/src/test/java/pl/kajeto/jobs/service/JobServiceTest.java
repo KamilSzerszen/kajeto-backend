@@ -50,6 +50,11 @@ class JobServiceTest {
   private JobService service;
   private Client client;
 
+  @Test
+  void currentOwnerComesFromTheTenantProvider() {
+    assertThat(service.currentOwner()).isEqualTo(ME);
+  }
+
   @BeforeEach
   void setUp() {
     service = new JobService(repository, clientService, tenantProvider);

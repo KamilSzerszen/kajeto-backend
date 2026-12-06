@@ -58,7 +58,7 @@ public class ClientsController {
 
   @GetMapping("/{id}")
   @Operation(summary = "Get one client", description = "404 if it does not exist or is not yours.")
-  public ClientResponse get(@PathVariable("id") UUID id) {
+  public ClientResponse get(@PathVariable UUID id) {
     return mapper.toResponse(service.get(id));
   }
 
@@ -67,7 +67,7 @@ public class ClientsController {
       summary = "Replace a client",
       description = "Send the version you last saw. 409 if the client changed meanwhile.")
   public ClientResponse update(
-      @PathVariable("id") UUID id, @Valid @RequestBody ClientUpdateRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody ClientUpdateRequest request) {
     return mapper.toResponse(service.update(id, request.version(), mapper.toData(request)));
   }
 
@@ -75,7 +75,7 @@ public class ClientsController {
   @Operation(
       summary = "Delete a client",
       description = "Soft delete; afterwards the client answers 404.")
-  public ResponseEntity<Void> delete(@PathVariable("id") UUID id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
@@ -88,7 +88,7 @@ public class ClientsController {
               + " createdAt, updatedAt, e.g. sort=name,desc. size is at most 100.")
   public PageResponse<ClientResponse> search(
       @Parameter(description = "Part of a name or a phone number", example = "kowal")
-          @RequestParam(name = "q", required = false)
+          @RequestParam(required = false)
           String q,
       @PageableDefault(size = 20) Pageable pageable) {
     return PageResponse.of(service.search(q, pageable), mapper::toResponse);
