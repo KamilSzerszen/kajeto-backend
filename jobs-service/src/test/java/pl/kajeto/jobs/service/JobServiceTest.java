@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -46,6 +47,10 @@ class JobServiceTest {
   @Mock private JobRepository repository;
   @Mock private ClientService clientService;
   @Mock private TenantProvider tenantProvider;
+  @Mock private pl.kajeto.jobs.persistence.PaymentRepository paymentRepository;
+  @Mock private pl.kajeto.jobs.persistence.ShoppingItemRepository shoppingItemRepository;
+
+  private static final java.time.Instant NOW = java.time.Instant.parse("2026-12-06T10:00:00Z");
 
   private JobService service;
   private Client client;
@@ -57,7 +62,14 @@ class JobServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new JobService(repository, clientService, tenantProvider);
+    service =
+        new JobService(
+            repository,
+            clientService,
+            paymentRepository,
+            shoppingItemRepository,
+            tenantProvider,
+            java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
     lenient().when(tenantProvider.currentTenant()).thenReturn(ME);
     client =
         new Client(
@@ -134,6 +146,7 @@ class JobServiceTest {
         .isInstanceOf(ResourceNotFoundException.class);
     assertThatThrownBy(() -> service.delete(id)).isInstanceOf(ResourceNotFoundException.class);
     verify(repository, never()).saveAndFlush(any());
+    verifyNoInteractions(paymentRepository, shoppingItemRepository);
   }
 
   @Test
@@ -212,6 +225,16 @@ class JobServiceTest {
 
     assertThat(job.isDeleted()).isTrue();
     verify(repository).saveAndFlush(job);
+  }
+
+  @Test
+  void deleteTakesThePaymentsAndShoppingItemsOfTheOwnersJobAlong() {
+    Job job = existing(0);
+
+    service.delete(job.getId());
+
+    verify(paymentRepository).softDeleteByJob(job.getId(), ME.value(), NOW);
+    verify(shoppingItemRepository).softDeleteByJob(job.getId(), ME.value(), NOW);
   }
 
   @Test
