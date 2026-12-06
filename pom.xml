@@ -30,7 +30,7 @@
 
     <maven-surefire.version>3.5.5</maven-surefire.version>
     <jacoco.version>0.8.16</jacoco.version>
-    <jib.version>3.4.6</jib.version>
+    <jib.version>3.5.3</jib.version>
     <spotless.version>2.46.1</spotless.version>
     <google-java-format.version>1.25.2</google-java-format.version>
     <coverage.minimum>0.80</coverage.minimum>
