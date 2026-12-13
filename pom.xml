@@ -28,7 +28,7 @@
     <archunit.version>1.5.1</archunit.version>
     <mapstruct.version>1.6.3</mapstruct.version>
 
-    <maven-surefire.version>3.5.5</maven-surefire.version>
+    <maven-surefire.version>3.7.0</maven-surefire.version>
     <jacoco.version>0.8.16</jacoco.version>
     <jib.version>3.4.6</jib.version>
     <spotless.version>2.46.1</spotless.version>
